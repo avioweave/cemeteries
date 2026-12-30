@@ -2,6 +2,9 @@
 
 # AvioWeave Cemeteries
 
+<img src="icon.svg" width="72" height="72" alt="icon" align="right">
+
+
 A procedural library for cemetery geometry: grave markers, plot layout, burial structures, mourning and
 maintenance objects, and the winding paths and weathering that make a graveyard read as old or recent, cared-for
 or overgrown — for three.js scenes in a browser flight sim + county sim. Part of the
