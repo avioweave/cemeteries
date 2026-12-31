@@ -1,0 +1,45 @@
+{
+  "name": "@lewismoten/avioweave-cemeteries",
+  "version": "0.1.0",
+  "description": "AvioWeave Cemeteries: procedural three.js cemetery generation — headstones, plot layout, paths, boundary fencing, and age/weathering. Part of the AvioWeave family.",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/avioweave/cemeteries.git"
+  },
+  "keywords": [
+    "avioweave",
+    "three",
+    "threejs",
+    "procedural",
+    "cemetery",
+    "graveyard",
+    "headstone",
+    "flight-simulator"
+  ],
+  "author": "Lewis Moten",
+  "license": "MIT",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/avioweave/cemeteries/issues"
+  },
+  "homepage": "https://github.com/avioweave/cemeteries#readme",
+  "peerDependencies": {
+    "three": ">=0.160.0"
+  },
+  "devDependencies": {
+    "three": "^0.170.0"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE"
+  ]
+}

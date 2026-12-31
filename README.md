@@ -11,8 +11,69 @@ or overgrown — for three.js scenes in a browser flight sim + county sim. Part 
 [AvioWeave](https://github.com/avioweave) family. All AvioWeave libraries: https://github.com/avioweave (site:
 https://avioweave.github.io/)
 
-**Status: vision / scoping — no code yet.** This README lays out what the library should cover and how it fits
-the rest of the family before any geometry is built. Nothing in it should be read as shipped or working.
+**Status: real, working v0.1.0.** Five procedural marker styles, plot-grid layout, a path network, a boundary
+fence/wall, and a single age/weathering parameter that drives the same generator from a freshly-placed modern
+plot to a century-weathered, moss-streaked one — all built, tested and demoed below. The catalog/vision sections
+further down still describe the larger scope (mourning objects, statuary, historical reference material) that
+isn't built yet; see [docs/CATALOG.md](docs/CATALOG.md) for the per-item status as that grows.
+
+## What's shipped (v0.1.0)
+
+- **Marker styles** (`src/markers.js`, `MARKER_STYLES`): `upright_slab` (arched tablet with a recessed epitaph
+  panel), `ledger` (flat slab + kerb), `obelisk` (stepped pedestal + tapered shaft + pyramidion cap), `cross`
+  (Latin, optionally Celtic with a ring), `military_flat` (flush government-style marker). Every style is built
+  from several combined three.js primitives (`BoxGeometry`/`CylinderGeometry`/`ConeGeometry`/`ExtrudeGeometry`/
+  `TorusGeometry`), not a single placeholder box.
+- **Age/weathering** (`src/weathering.js`, `weatheringState(age, rng)`): one `age` value (0 = new, 1 = Civil
+  War-era) drives moss (climbs from the base), lichen (blotchy patches), mineral staining (streaks from the
+  top down), stone tint, settling tilt/sink, and epitaph legibility — all painted as per-vertex color so the
+  *same generator* produces a tended modern plot or an old overgrown one. `AGE_PRESETS` gives named bands
+  (`new`, `recent`, `decades`, `century`, `civil_war`).
+- **Plot layout** (`src/layout.js`, `planCemetery(opts)`): a pure, worker-safe planning function (no three.js) —
+  rows/cols grid, per-plot age sampling (fixed or a `[min,max]` range), age-weighted style selection
+  (`pickStyleForAge`), optional `familyPlots` age clustering, a longitudinal path plus periodic cross paths, and
+  a boundary rectangle with margin. This resolves the README's old open question: planning is separate from the
+  three.js draw step, the same way Boulders/Surfaces split `planBoulders()`/`planRocks()` from their draw calls.
+- **Paths** (`src/paths.js`, `buildPath`/`buildPaths`): a ribbon mesh along a polyline with a jittered edge and
+  per-vertex shading (gravel or dirt), not a flat-shaded rectangle.
+- **Boundary** (`src/fence.js`, `buildBoundary`): a low iron picket fence (posts, two rails, pickets, spiked
+  tops) or a stone wall (irregular jittered top, capstones), around a rectangular boundary, with an optional
+  gate gap.
+- **`buildCemetery(plan, opts)`** (`src/build.js`): assembles markers + paths + boundary from a `planCemetery()`
+  plan into one `THREE.Group`.
+- **Deterministic seeding** (`src/rng.js`): `seedFromLocation`-style hashing, the same pattern Trees/Surfaces/
+  Boulders use, so a given plot reproduces an identical marker/weathering on every revisit.
+
+### Install / use
+
+```js
+import { planCemetery, buildCemetery } from '@lewismoten/avioweave-cemeteries';
+
+const plan = planCemetery({ rows: 6, cols: 8, seed: 7, age: [0, 0.1] }); // tended/modern
+// const plan = planCemetery({ rows: 6, cols: 8, seed: 7, age: [0.75, 1] }); // old/overgrown
+const cemetery = buildCemetery(plan, { boundaryType: 'iron' }); // or 'stone' / null
+scene.add(cemetery);
+```
+
+### Demo
+
+Live: **https://avioweave.github.io/cemeteries/** (`docs/index.html`). Orbit a plot grid, switch to "every
+marker style" or "same style, every age band", and try the Tended/modern vs. Old/overgrown presets.
+
+| Tended / modern (iron fence, age 0–0.12) | Old / overgrown (stone wall, age 0.75–1) |
+|---|---|
+| ![tended](docs/screenshots/tended-iron-fence.png) | ![overgrown](docs/screenshots/overgrown-stone-wall.png) |
+
+| Marker styles close-up (slab, obelisk, cross visible) |
+|---|
+| ![marker styles](docs/screenshots/marker-styles.png) |
+
+### Tests
+
+`npm test` — 26 unit tests (`test/cemeteries.test.mjs`): deterministic seeding, weathering scales with age and
+stays in range, every marker style builds real multi-part geometry with vertex colors (not a 24-vertex box),
+layout has no overlapping plots and stays inside its own boundary, paths/boundary build the expected part counts,
+and an explicit check that an old/overgrown plan's average age is higher than a tended one's.
 
 ## Why this repo, and what it supersedes
 
@@ -150,15 +211,14 @@ with mechanically.
 
 ## Open questions
 
-- Exact hand-off mechanism to `avioweave/buildings`' `cemetery` catalog entry once this repo has real geometry —
-  does `buildings` call into this library, or does this library's cemetery-layout function place `buildings`
-  instances for church/mausoleum/shed and draw everything else itself? Needs a decision once both sides have code.
+- Exact hand-off mechanism to `avioweave/buildings`' `cemetery` catalog entry now that this repo has real
+  geometry — does `buildings` call into this library, or does this library's cemetery-layout function place
+  `buildings` instances for church/mausoleum/shed and draw everything else itself? Still undecided; `buildings`'
+  `cemetery` catalog entry is unchanged for now.
 - Base-mesh count per marker form (how many obelisk variants, how many headstone silhouettes) before visible
-  repetition shows at cemetery scale — same open question Boulders has for rock shapes; needs a visual pass once
-  geometry exists, not a number guessed up front.
-- Whether plot-layout (family groupings, row spacing, historic-section vs. modern-section density) is a pure,
-  worker-safe planning function (`planCemetery()`-style, mirroring Boulders' `planBoulders()` and Surfaces'
-  `planRocks()`) separate from the three.js draw step — likely yes, following family precedent, but not yet built.
+  repetition shows at cemetery scale — same open question Boulders has for rock shapes; v0.1.0 ships one base
+  mesh per style plus weathering/tint variety; a second visual pass once a full cemetery is on screen at scale
+  may add more base silhouettes per style.
 - Where crematorium and funeral home end up: they are cemetery-*adjacent* in Lewis's list but may not sit inside
   a cemetery parcel at all (a funeral home is often a separate commercial lot). Candidate home is
   `avioweave/buildings` as ordinary commercial/institutional building types, with this repo only handling the

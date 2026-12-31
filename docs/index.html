@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AvioWeave Cemeteries demo</title>
+<meta name="description" content="Procedural three.js cemetery generator: headstone styles, plot layout, paths, a boundary fence/wall, and age/weathering.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AvioWeave Cemeteries">
+<meta property="og:description" content="Procedural three.js cemetery generator: headstone styles, plot layout, paths, a boundary fence/wall, and age/weathering.">
+<meta property="og:url" content="https://avioweave.github.io/cemeteries/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="AvioWeave Cemeteries">
+<meta name="twitter:description" content="Procedural three.js cemetery generator: headstone styles, plot layout, paths, a boundary fence/wall, and age/weathering.">
+<link rel="stylesheet" href="demo.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script>
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="icon" type="image/x-icon" href="./favicon.ico">
+</head>
+<body>
+<header>
+  <h1>AvioWeave Cemeteries <small>demo</small></h1>
+  <p class="lede">Headstones, plot layout, paths and a boundary, from one age/weathering slider. Drag to orbit,
+    right-drag to pan, scroll to zoom. <a href="https://github.com/avioweave/cemeteries#readme">How to use it</a></p>
+</header>
+<main>
+  <figure class="view" id="view">
+    <canvas id="scene" tabindex="0" aria-label="3D view of the generated cemetery"></canvas>
+    <p class="nogl" hidden>This browser can't draw 3D (no WebGL 2), so the cemetery can't be shown.</p>
+    <output id="stats" class="stats"></output>
+  </figure>
+  <aside class="side">
+    <fieldset class="grp">
+      <legend>View</legend>
+      <label>Scene <select id="viewSel">
+        <option value="grid">Plot grid</option>
+        <option value="styles">Every marker style</option>
+        <option value="agebands">Same style, every age band</option>
+      </select></label>
+    </fieldset>
+    <fieldset class="grp" id="grp-grid">
+      <legend>Layout</legend>
+      <label>Rows <input type="range" id="rows" min="2" max="14" step="1" value="6"> <span id="rowsOut"></span></label>
+      <label>Cols <input type="range" id="cols" min="2" max="14" step="1" value="8"></span><span id="colsOut"></span></label>
+      <label>Family plots <input type="checkbox" id="familyPlots"></label>
+      <label>Boundary <select id="boundary">
+        <option value="iron">Iron fence</option>
+        <option value="stone">Stone wall</option>
+        <option value="none">None</option>
+      </select></label>
+    </fieldset>
+    <fieldset class="grp">
+      <legend>Age / weathering</legend>
+      <label>Min age <input type="range" id="ageMin" min="0" max="1" step="0.01" value="0"> <span id="ageMinOut"></span></label>
+      <label>Max age <input type="range" id="ageMax" min="0" max="1" step="0.01" value="1"> <span id="ageMaxOut"></span></label>
+      <label class="row"><button type="button" id="presetTended">Tended / modern</button>
+        <button type="button" id="presetOvergrown">Old / overgrown</button></label>
+    </fieldset>
+    <fieldset class="grp">
+      <legend>Seed</legend>
+      <label>Seed <input type="number" id="seed" value="7" min="0" step="1"> <button type="button" id="randomize">Randomize</button></label>
+    </fieldset>
+    <pre id="specOut" class="spec" aria-live="polite"></pre>
+  </aside>
+</main>
+<script type="module" src="demo.js"></script>
+</body>
+</html>
