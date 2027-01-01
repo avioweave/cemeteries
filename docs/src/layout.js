@@ -20,6 +20,20 @@ import { MARKER_STYLES, pickStyleForAge } from './markers.js';
  * @param {string} [opts.style]  force one MARKER_STYLES name for every plot instead of age-weighted pick
  * @param {boolean} [opts.familyPlots=false]  group consecutive plots within a row into shared-age "family" clusters
  */
+// The main longitudinal path runs down the middle of the column grid, so (unlike cross paths,
+// which land in the already-widened gap between row bands) it needs its OWN reserved gap between
+// the two center columns, sized for the path's own width, the widest real marker footprint, room
+// for the curved-path sideways excursion, and a small safety margin -- otherwise the path mesh
+// visibly runs through (or under) headstones in the columns nearest the center aisle. See
+// test/cemeteries.test.mjs "main/cross paths leave real clearance from every plot footprint".
+const MAIN_PATH_WIDTH = 1.1; // must match planPaths' `main` path width below
+const MAIN_PATH_CURVE_AMPLITUDE = 0.3; // cap used by curvedPolyline for the main path (down from 0.5)
+// Largest real marker footprint half-width: the ledger's kerb is width+0.1 (0.9+0.1=1.0 -> half 0.5),
+// the obelisk's footing is width*1.6+0.1 at width 0.5 (0.9 -> half 0.45). 0.5 m is the honest worst case.
+const PLOT_FOOTPRINT_RADIUS = 0.5;
+const AISLE_CLEARANCE_MARGIN = 0.15;
+const AISLE_HALF_WIDTH = MAIN_PATH_WIDTH / 2 + PLOT_FOOTPRINT_RADIUS + MAIN_PATH_CURVE_AMPLITUDE + AISLE_CLEARANCE_MARGIN;
+
 export function planCemetery(opts = {}) {
   const rows = opts.rows ?? 6;
   const cols = opts.cols ?? 8;
@@ -39,18 +53,31 @@ export function planCemetery(opts = {}) {
   let rowOffsetY = 0;
   const rowYs = [];
   for (let r = 0; r < rows; r++) {
+    // A cross path lands at the midpoint of the gap BEFORE row r (between r-1 and r), so the extra
+    // depth that makes room for it must be added going INTO row r, not after it — adding it after
+    // (the original bug: checked using r but applied post-push) widened the wrong gap, one row off
+    // from where planPaths actually places the crossing, leaving the real gap at the old spacing.
+    if (r > 0) {
+      const extra = pathEveryRows > 0 && r % pathEveryRows === 0 ? rowSpacing * 0.65 : 0;
+      rowOffsetY += rowSpacing + extra;
+    }
     rowYs.push(rowOffsetY);
-    // A cross path consumes extra depth so it reads as a real gap, not just spacing.
-    const extra = pathEveryRows > 0 && r > 0 && r % pathEveryRows === 0 ? rowSpacing * 0.65 : 0;
-    rowOffsetY += rowSpacing + extra;
   }
   const totalDepth = rowYs[rows - 1] ?? 0;
-  const totalWidth = (cols - 1) * colSpacing;
+
+  // Reserve a real aisle gap for the main path at the center column split (mirrors the row logic
+  // above): columns on/after `splitCol` get pushed outward by `colExtra` so the path running down
+  // the middle always has AISLE_HALF_WIDTH of clearance on each side, however tight colSpacing is.
+  const totalWidthBase = (cols - 1) * colSpacing;
+  const splitCol = Math.ceil(cols / 2);
+  const colExtra = Math.max(0, AISLE_HALF_WIDTH * 2 - colSpacing);
+  const totalWidth = totalWidthBase + colExtra;
 
   for (let r = 0; r < rows; r++) {
     if (familyPlots && (r % 3 === 0)) familyAge = rng.range(ageRange[0], ageRange[1]);
     for (let c = 0; c < cols; c++) {
-      const x = c * colSpacing - totalWidth / 2;
+      const xRaw = c * colSpacing + (c >= splitCol ? colExtra : 0);
+      const x = xRaw - totalWidth / 2;
       const y = rowYs[r] - totalDepth / 2;
       const plotSeed = seedFromLocation({ x, y }, 'plot', seed);
       const plotRng = makeRng(plotSeed);
@@ -62,7 +89,13 @@ export function planCemetery(opts = {}) {
   }
 
   const pathRng = makeRng(hashSeed(seed) ^ 0x7a3c19);
-  const paths = planPaths({ rows, cols, rowYs, totalWidth, totalDepth, pathEveryRows, colSpacing, pathStyle, rng: pathRng });
+  // The aisle gap sits between columns splitCol-1 and splitCol; its midpoint is only x=0 when cols
+  // is even (equal columns either side). For odd cols, one side has an extra column, so the real
+  // midpoint is offset from 0 — the main path must follow that actual midpoint, not an assumed center.
+  const leftAisleColX = (splitCol - 1) * colSpacing - totalWidth / 2;
+  const rightAisleColX = splitCol * colSpacing + colExtra - totalWidth / 2;
+  const aisleCenterX = cols > 1 ? (leftAisleColX + rightAisleColX) / 2 : 0;
+  const paths = planPaths({ rows, cols, rowYs, totalWidth, totalDepth, pathEveryRows, colSpacing, pathStyle, rng: pathRng, aisleCenterX });
   const boundary = {
     minX: -totalWidth / 2 - margin, maxX: totalWidth / 2 + margin,
     minY: -totalDepth / 2 - margin, maxY: totalDepth / 2 + margin,
@@ -102,13 +135,14 @@ function curvedPolyline(p0, p1, amplitude, rng) {
   return points;
 }
 
-function planPaths({ rows, cols, rowYs, totalWidth, totalDepth, pathEveryRows, colSpacing, pathStyle, rng }) {
+function planPaths({ rows, cols, rowYs, totalWidth, totalDepth, pathEveryRows, colSpacing, pathStyle, rng, aisleCenterX = 0 }) {
   const paths = [];
   const halfW = totalWidth / 2 + colSpacing * 0.5;
-  // One longitudinal path down the middle of the grid, straight or gently winding.
-  const mainStart = [0, -totalDepth / 2 - 0.6], mainEnd = [0, totalDepth / 2 + 0.6];
+  // One longitudinal path down the middle of the grid, straight or gently winding, centered on the
+  // REAL aisle gap (aisleCenterX), not an assumed x=0 — see planCemetery's aisleCenterX comment.
+  const mainStart = [aisleCenterX, -totalDepth / 2 - 0.6], mainEnd = [aisleCenterX, totalDepth / 2 + 0.6];
   const mainPoints = pathStyle === 'curved'
-    ? curvedPolyline(mainStart, mainEnd, Math.min(0.5, colSpacing * 0.4), rng)
+    ? curvedPolyline(mainStart, mainEnd, MAIN_PATH_CURVE_AMPLITUDE, rng)
     : [mainStart, mainEnd];
   paths.push({ kind: 'main', points: mainPoints, width: 1.1 });
   if (pathEveryRows > 0) {

@@ -222,6 +222,48 @@ test('buildCemetery with boundaryType:null skips the fence', () => {
   assert.ok(!boundaryFound);
 });
 
+// Largest real marker footprint half-width: the ledger's kerb is width+0.1 (0.9+0.1=1.0 -> half 0.5),
+// the obelisk's footing is width*1.6+0.1 at width 0.5 (0.9 -> half 0.45). 0.5 m is the honest worst case.
+const PLOT_FOOTPRINT_RADIUS = 0.5;
+
+function distPointToSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy || 1;
+  let t = ((px - ax) * dx + (py - ay) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + t * dx, cy = ay + t * dy;
+  return Math.hypot(px - cx, py - cy);
+}
+function minDistToPolyline(px, py, points) {
+  let m = Infinity;
+  for (let i = 0; i < points.length - 1; i++) {
+    m = Math.min(m, distPointToSegment(px, py, points[i][0], points[i][1], points[i + 1][0], points[i + 1][1]));
+  }
+  return m;
+}
+
+test('main/cross paths leave real clearance from every plot footprint (no headstone buried under the path)', () => {
+  for (const pathStyle of ['straight', 'curved']) {
+    for (const [rows, cols] of [[6, 8], [4, 5], [3, 3], [5, 7]]) {
+      for (let seed = 1; seed <= 12; seed++) {
+        const plan = planCemetery({ rows, cols, seed, pathStyle });
+        for (const path of plan.paths) {
+          const halfW = path.width / 2;
+          for (const plot of plan.plots) {
+            const d = minDistToPolyline(plot.x, plot.y, path.points);
+            const clearance = d - halfW - PLOT_FOOTPRINT_RADIUS;
+            assert.ok(
+              clearance > -0.01,
+              `rows=${rows} cols=${cols} seed=${seed} style=${pathStyle}: plot (r${plot.row},c${plot.col}) ` +
+              `is only ${d.toFixed(2)}m from the ${path.kind} path (needs ${(halfW + PLOT_FOOTPRINT_RADIUS).toFixed(2)}m)`
+            );
+          }
+        }
+      }
+    }
+  }
+});
+
 test('an old overgrown cemetery and a tended modern one differ visibly in weathering', () => {
   const overgrown = planCemetery({ rows: 3, cols: 3, seed: 1, age: [0.8, 1] });
   const tended = planCemetery({ rows: 3, cols: 3, seed: 1, age: [0, 0.1] });
