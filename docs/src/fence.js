@@ -35,9 +35,45 @@ export function buildBoundary(boundary, opts = {}) {
   for (let i = 0; i < 4; i++) {
     const a = corners[i], b = corners[(i + 1) % 4];
     const isSouth = a[1] === boundary.maxY && b[1] === boundary.maxY;
-    const seg = type === 'stone' ? buildStoneSegment(a, b, height, isSouth && gate ? gateWidth : 0, rng)
-      : buildIronSegment(a, b, height, postSpacing, isSouth && gate ? gateWidth : 0, rng);
+    const isGateSide = isSouth && gate;
+    const seg = type === 'stone' ? buildStoneSegment(a, b, height, isGateSide ? gateWidth : 0, rng)
+      : buildIronSegment(a, b, height, postSpacing, isGateSide ? gateWidth : 0, rng);
     group.add(seg);
+    if (isGateSide) {
+      const { angle, mid } = segmentBasics(a, b);
+      group.add(buildGatePillars(mid, angle, gateWidth, height, type));
+    }
+  }
+  return group;
+}
+
+/**
+ * Decorative piers flanking the gate gap — the catalog's "Pillars" / "Entrance gates (decorative
+ * structure)" items: taller than the regular fence posts/wall, with a capstone, so the gate reads
+ * as a real entrance rather than just a gap in the line.
+ */
+function buildGatePillars(mid, angle, gateWidth, fenceHeight, type) {
+  const mat = type === 'stone' ? stoneMaterial() : ironMaterial();
+  const pillarH = fenceHeight * (type === 'stone' ? 1.55 : 1.7);
+  const pillarW = type === 'stone' ? 0.32 : 0.14;
+  const group = new THREE.Group();
+  group.name = 'cemetery-gate-pillars';
+  group.position.set(mid[0], 0, mid[1]);
+  group.rotation.y = -angle;
+  for (const side of [-1, 1]) {
+    const x = side * (gateWidth / 2);
+    const shaftGeo = type === 'stone'
+      ? new THREE.BoxGeometry(pillarW, pillarH, pillarW)
+      : new THREE.CylinderGeometry(pillarW / 2, pillarW / 2 * 1.1, pillarH, 8);
+    const shaft = new THREE.Mesh(shaftGeo, mat);
+    shaft.position.set(x, pillarH / 2, 0);
+    group.add(shaft);
+    const capGeo = type === 'stone'
+      ? new THREE.BoxGeometry(pillarW + 0.1, 0.12, pillarW + 0.1)
+      : new THREE.SphereGeometry(pillarW * 0.55, 8, 6);
+    const cap = new THREE.Mesh(capGeo, mat);
+    cap.position.set(x, pillarH + (type === 'stone' ? 0.06 : pillarW * 0.5), 0);
+    group.add(cap);
   }
   return group;
 }

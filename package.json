@@ -1,6 +1,6 @@
 {
   "name": "@lewismoten/avioweave-cemeteries",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AvioWeave Cemeteries: procedural three.js cemetery generation — headstones, plot layout, paths, boundary fencing, and age/weathering. Part of the AvioWeave family.",
   "main": "src/index.js",
   "scripts": {

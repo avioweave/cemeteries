@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { makeRng } from './rng.js';
 import { weatheringState } from './weathering.js';
 
-export const MARKER_STYLES = ['upright_slab', 'ledger', 'obelisk', 'cross', 'military_flat'];
+export const MARKER_STYLES = ['upright_slab', 'ledger', 'obelisk', 'cross', 'military_flat', 'crypt'];
 
 /** Deterministic 0..1 pseudo-noise from a 2D point + seed, for lichen/moss patch shapes. */
 function patchNoise(x, y, seed) {
@@ -237,12 +237,74 @@ export function createMilitaryFlatMarker(opts = {}) {
   return applySettling(group, state);
 }
 
+/**
+ * 6. Crypt: a compact single-family stone vault (gabled roof, inset door, footings) — the catalog's
+ * "Crypt" burial-structure item, sized to fit one plot footprint so it drops into the same grid the
+ * other markers do. NOT a full walk-in mausoleum (no interior) — that larger building form stays a
+ * sibling-repo building type per the README's "Why this repo" section.
+ */
+export function createCrypt(opts = {}) {
+  const { width = 1.05, height = 1.55, depth = 1.0 } = opts;
+  const { rng, state } = resolveState(opts);
+  const mat = opts.material || stoneMaterial();
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x1c1b18, roughness: 0.8, metalness: 0.15 });
+  const group = new THREE.Group();
+  group.userData = { style: 'crypt', width, height, depth, weathering: state };
+
+  group.add(footing(width + 0.12, depth + 0.12, mat, state, 0.1));
+
+  const wallH = height * 0.62;
+  const wallGeo = new THREE.BoxGeometry(width, wallH, depth);
+  wallGeo.translate(0, 0.1 + wallH / 2, 0);
+  paintStone(wallGeo, state, { mossBias: 0.3 });
+  group.add(new THREE.Mesh(wallGeo, mat));
+
+  // Inset door (dark recessed panel, like the epitaph panel on upright_slab).
+  const doorW = width * 0.38, doorH = wallH * 0.62;
+  const doorGeo = new THREE.PlaneGeometry(doorW, doorH);
+  const doorColors = new Float32Array(doorGeo.attributes.position.count * 3).fill(0.11); // flat dark bronze/wood tone
+  doorGeo.setAttribute('color', new THREE.BufferAttribute(doorColors, 3));
+  doorGeo.translate(0, 0.1 + doorH / 2 + wallH * 0.06, depth / 2 + 0.002);
+  group.add(new THREE.Mesh(doorGeo, new THREE.MeshStandardMaterial({ vertexColors: true, color: doorMat.color, roughness: 0.8, metalness: 0.15 })));
+
+  // Small name plaque above the door.
+  const plaqueGeo = new THREE.BoxGeometry(width * 0.34, 0.1, 0.02);
+  const plaqueColor = new THREE.Color(...state.stoneTint).lerp(new THREE.Color(0.1, 0.1, 0.1), state.legible * 0.6);
+  const pc = new Float32Array(plaqueGeo.attributes.position.count * 3);
+  for (let i = 0; i < plaqueGeo.attributes.position.count; i++) { pc[i * 3] = plaqueColor.r; pc[i * 3 + 1] = plaqueColor.g; pc[i * 3 + 2] = plaqueColor.b; }
+  plaqueGeo.setAttribute('color', new THREE.BufferAttribute(pc, 3));
+  plaqueGeo.translate(0, 0.1 + wallH * 0.82, depth / 2 + 0.015);
+  group.add(new THREE.Mesh(plaqueGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
+
+  // Gabled roof: two sloped slabs meeting at a ridge along the depth axis.
+  const roofAngle = Math.PI / 5.5;
+  const roofH = height - wallH - 0.1;
+  const slopeLen = (width / 2) / Math.cos(roofAngle) + 0.06;
+  const roofOverhangZ = 0.08;
+  for (const side of [-1, 1]) {
+    const panelGeo = new THREE.BoxGeometry(slopeLen, 0.05, depth + roofOverhangZ);
+    paintStone(panelGeo, state, { mossBias: 0.2 });
+    const panel = new THREE.Mesh(panelGeo, mat);
+    panel.rotation.z = side * roofAngle;
+    panel.position.set(side * (width / 4), 0.1 + wallH + roofH * 0.5, 0);
+    group.add(panel);
+  }
+  const ridgeGeo = new THREE.BoxGeometry(0.06, 0.06, depth + roofOverhangZ);
+  paintStone(ridgeGeo, state);
+  const ridge = new THREE.Mesh(ridgeGeo, mat);
+  ridge.position.set(0, 0.1 + wallH + roofH, 0);
+  group.add(ridge);
+
+  return applySettling(group, state);
+}
+
 const BUILDERS = {
   upright_slab: createUprightSlab,
   ledger: createLedger,
   obelisk: createObelisk,
   cross: createCross,
   military_flat: createMilitaryFlatMarker,
+  crypt: createCrypt,
 };
 
 /** Build any marker style by name; throws on an unknown style. */
@@ -252,7 +314,7 @@ export function createMarker(style, opts = {}) {
   return fn(opts);
 }
 
-/** Pick a marker style weighted by age: newer plots skew granite tablet/ledger/military, older skew obelisk/cross/weathered slab. */
+/** Pick a marker style weighted by age: newer plots skew granite tablet/ledger/military, older skew obelisk/cross/weathered slab; crypts stay rare at every age (a family vault, not a common choice). */
 export function pickStyleForAge(age, rng) {
   const a = Math.max(0, Math.min(1, age));
   const weights = {
@@ -261,6 +323,7 @@ export function pickStyleForAge(age, rng) {
     obelisk: 0.25 + a * 0.6,
     cross: 0.3 + a * 0.5,
     military_flat: 0.35,
+    crypt: 0.06 + a * 0.08,
   };
   const entries = Object.entries(weights);
   const total = entries.reduce((s, [, w]) => s + w, 0);

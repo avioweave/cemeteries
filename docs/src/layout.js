@@ -13,6 +13,9 @@ import { MARKER_STYLES, pickStyleForAge } from './markers.js';
  * @param {number} [opts.seed=1]
  * @param {number|[number,number]} [opts.age=0.5]  fixed age (0..1) or a [min,max] range sampled per plot
  * @param {number} [opts.pathEveryRows=4]  a cross path is inserted every N rows (0 disables cross paths)
+ * @param {'straight'|'curved'} [opts.pathStyle='curved']  main-path shape: a ruler-straight line, or a gentle,
+ *   seed-driven S-curve (real cemetery paths rarely run arrow-straight down the whole grid)
+ * @param {boolean} [opts.perimeterPath=false]  add a path looping just inside the boundary (fits larger cemeteries)
  * @param {number} [opts.margin=1.2]  boundary/fence margin beyond the outermost plot centers
  * @param {string} [opts.style]  force one MARKER_STYLES name for every plot instead of age-weighted pick
  * @param {boolean} [opts.familyPlots=false]  group consecutive plots within a row into shared-age "family" clusters
@@ -24,6 +27,8 @@ export function planCemetery(opts = {}) {
   const colSpacing = opts.colSpacing ?? 1.4;
   const seed = opts.seed ?? 1;
   const pathEveryRows = opts.pathEveryRows ?? 4;
+  const pathStyle = opts.pathStyle || 'curved';
+  const perimeterPath = !!opts.perimeterPath;
   const margin = opts.margin ?? 1.2;
   const familyPlots = !!opts.familyPlots;
   const ageRange = Array.isArray(opts.age) ? opts.age : [opts.age ?? 0.5, opts.age ?? 0.5];
@@ -56,23 +61,64 @@ export function planCemetery(opts = {}) {
     }
   }
 
-  const paths = planPaths({ rows, cols, rowYs, totalWidth, totalDepth, pathEveryRows, colSpacing });
+  const pathRng = makeRng(hashSeed(seed) ^ 0x7a3c19);
+  const paths = planPaths({ rows, cols, rowYs, totalWidth, totalDepth, pathEveryRows, colSpacing, pathStyle, rng: pathRng });
   const boundary = {
     minX: -totalWidth / 2 - margin, maxX: totalWidth / 2 + margin,
     minY: -totalDepth / 2 - margin, maxY: totalDepth / 2 + margin,
   };
+  if (perimeterPath) {
+    const inset = margin * 0.45;
+    paths.push({
+      kind: 'loop',
+      width: 0.8,
+      points: [
+        [boundary.minX + inset, boundary.minY + inset], [boundary.maxX - inset, boundary.minY + inset],
+        [boundary.maxX - inset, boundary.maxY - inset], [boundary.minX + inset, boundary.maxY - inset],
+        [boundary.minX + inset, boundary.minY + inset],
+      ],
+    });
+  }
   return { plots, paths, boundary, rows, cols, seed };
 }
 
-function planPaths({ rows, cols, rowYs, totalWidth, totalDepth, pathEveryRows, colSpacing }) {
+/** Samples a gently curving polyline between two points, offset sideways by a seeded sine wave — a
+ * winding path reads as more natural than a single ruler-straight segment. */
+function curvedPolyline(p0, p1, amplitude, rng) {
+  const dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len, ny = dx / len; // perpendicular to the segment
+  const phase = rng.range(0, Math.PI * 2);
+  const waves = rng.range(1.1, 1.8);
+  const steps = 10;
+  const points = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const [x, y] = [p0[0] + dx * t, p0[1] + dy * t];
+    const edgeTaper = Math.sin(Math.PI * t); // pinch to exactly the endpoints, no kink at the ends
+    const offset = Math.sin(phase + t * Math.PI * waves) * amplitude * edgeTaper;
+    points.push([x + nx * offset, y + ny * offset]);
+  }
+  return points;
+}
+
+function planPaths({ rows, cols, rowYs, totalWidth, totalDepth, pathEveryRows, colSpacing, pathStyle, rng }) {
   const paths = [];
   const halfW = totalWidth / 2 + colSpacing * 0.5;
-  // One longitudinal path down the middle of the grid.
-  paths.push({ kind: 'main', points: [[0, -totalDepth / 2 - 0.6], [0, totalDepth / 2 + 0.6]], width: 1.1 });
+  // One longitudinal path down the middle of the grid, straight or gently winding.
+  const mainStart = [0, -totalDepth / 2 - 0.6], mainEnd = [0, totalDepth / 2 + 0.6];
+  const mainPoints = pathStyle === 'curved'
+    ? curvedPolyline(mainStart, mainEnd, Math.min(0.5, colSpacing * 0.4), rng)
+    : [mainStart, mainEnd];
+  paths.push({ kind: 'main', points: mainPoints, width: 1.1 });
   if (pathEveryRows > 0) {
     for (let r = pathEveryRows; r < rows; r += pathEveryRows) {
       const y = (rowYs[r] + rowYs[r - 1]) / 2 - totalDepth / 2;
-      paths.push({ kind: 'cross', points: [[-halfW, y], [halfW, y]], width: 0.9 });
+      const crossStart = [-halfW, y], crossEnd = [halfW, y];
+      const crossPoints = pathStyle === 'curved'
+        ? curvedPolyline(crossStart, crossEnd, Math.min(0.4, colSpacing * 0.3), rng)
+        : [crossStart, crossEnd];
+      paths.push({ kind: 'cross', points: crossPoints, width: 0.9 });
     }
   }
   return paths;

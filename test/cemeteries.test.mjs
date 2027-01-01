@@ -131,6 +131,34 @@ test('planCemetery pathEveryRows adds cross paths', () => {
   assert.ok(withCross.paths.length > noCross.paths.length);
 });
 
+test('planCemetery curved (default) paths are not collinear, straight paths are', () => {
+  const curved = planCemetery({ rows: 6, cols: 6, seed: 4 });
+  const main = curved.paths.find((p) => p.kind === 'main');
+  assert.ok(main.points.length > 2, 'a curved main path should be sampled as a polyline, not just two endpoints');
+  const xs = main.points.map((p) => p[0]);
+  assert.ok(xs.some((x) => Math.abs(x) > 1e-6), 'a curved path should actually deviate sideways somewhere');
+  // Endpoints still pinch to the same entry/exit line (no kink vs. the straight case).
+  assert.ok(Math.abs(main.points[0][0]) < 1e-9);
+  assert.ok(Math.abs(main.points[main.points.length - 1][0]) < 1e-9);
+
+  const straight = planCemetery({ rows: 6, cols: 6, seed: 4, pathStyle: 'straight' });
+  const straightMain = straight.paths.find((p) => p.kind === 'main');
+  assert.equal(straightMain.points.length, 2);
+});
+
+test('planCemetery perimeterPath adds a closed loop path just inside the boundary', () => {
+  const plan = planCemetery({ rows: 5, cols: 5, seed: 2, perimeterPath: true });
+  const loop = plan.paths.find((p) => p.kind === 'loop');
+  assert.ok(loop, 'expected a loop-kind path when perimeterPath is requested');
+  const first = loop.points[0], last = loop.points[loop.points.length - 1];
+  assert.equal(first[0], last[0]);
+  assert.equal(first[1], last[1]);
+  for (const [x, y] of loop.points) {
+    assert.ok(x > plan.boundary.minX && x < plan.boundary.maxX);
+    assert.ok(y > plan.boundary.minY && y < plan.boundary.maxY);
+  }
+});
+
 test('buildPath returns a ribbon mesh with width-consistent geometry', () => {
   const mesh = buildPath([[0, 0], [0, 10]], { width: 1.2, surface: 'gravel' });
   assert.ok(mesh.isMesh);
@@ -145,13 +173,22 @@ test('buildPaths builds one mesh per planned path', () => {
 });
 
 for (const type of ['iron', 'stone']) {
-  test(`buildBoundary("${type}") returns a closed 4-sided boundary with real geometry`, () => {
+  test(`buildBoundary("${type}") returns a closed boundary with real geometry (4 sides + gate pillars)`, () => {
     const boundary = { minX: -5, maxX: 5, minY: -5, maxY: 5 };
     const group = buildBoundary(boundary, { type, seed: 1 });
-    assert.equal(group.children.length, 4);
+    // 4 perimeter sides + 1 gate-pillar group (gate defaults to true).
+    assert.equal(group.children.length, 5);
+    assert.ok(group.getObjectByName('cemetery-gate-pillars'), 'a default-gate boundary should include decorative gate pillars');
     let meshCount = 0;
     group.traverse((o) => { if (o.isMesh) meshCount++; });
     assert.ok(meshCount > 4, 'a fence/wall boundary should be built from many small parts');
+  });
+
+  test(`buildBoundary("${type}") with gate:false has no pillars and exactly 4 sides`, () => {
+    const boundary = { minX: -5, maxX: 5, minY: -5, maxY: 5 };
+    const group = buildBoundary(boundary, { type, seed: 1, gate: false });
+    assert.equal(group.children.length, 4);
+    assert.ok(!group.getObjectByName('cemetery-gate-pillars'));
   });
 }
 

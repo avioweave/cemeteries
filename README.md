@@ -21,9 +21,10 @@ isn't built yet; see [docs/CATALOG.md](docs/CATALOG.md) for the per-item status 
 
 - **Marker styles** (`src/markers.js`, `MARKER_STYLES`): `upright_slab` (arched tablet with a recessed epitaph
   panel), `ledger` (flat slab + kerb), `obelisk` (stepped pedestal + tapered shaft + pyramidion cap), `cross`
-  (Latin, optionally Celtic with a ring), `military_flat` (flush government-style marker). Every style is built
-  from several combined three.js primitives (`BoxGeometry`/`CylinderGeometry`/`ConeGeometry`/`ExtrudeGeometry`/
-  `TorusGeometry`), not a single placeholder box.
+  (Latin, optionally Celtic with a ring), `military_flat` (flush government-style marker), `crypt` (compact
+  single-family stone vault: gabled roof, inset door, name plaque — sized to one plot, not a walk-in building).
+  Every style is built from several combined three.js primitives (`BoxGeometry`/`CylinderGeometry`/
+  `ConeGeometry`/`ExtrudeGeometry`/`TorusGeometry`), not a single placeholder box.
 - **Age/weathering** (`src/weathering.js`, `weatheringState(age, rng)`): one `age` value (0 = new, 1 = Civil
   War-era) drives moss (climbs from the base), lichen (blotchy patches), mineral staining (streaks from the
   top down), stone tint, settling tilt/sink, and epitaph legibility — all painted as per-vertex color so the
@@ -31,14 +32,18 @@ isn't built yet; see [docs/CATALOG.md](docs/CATALOG.md) for the per-item status 
   (`new`, `recent`, `decades`, `century`, `civil_war`).
 - **Plot layout** (`src/layout.js`, `planCemetery(opts)`): a pure, worker-safe planning function (no three.js) —
   rows/cols grid, per-plot age sampling (fixed or a `[min,max]` range), age-weighted style selection
-  (`pickStyleForAge`), optional `familyPlots` age clustering, a longitudinal path plus periodic cross paths, and
-  a boundary rectangle with margin. This resolves the README's old open question: planning is separate from the
-  three.js draw step, the same way Boulders/Surfaces split `planBoulders()`/`planRocks()` from their draw calls.
+  (`pickStyleForAge`), optional `familyPlots` age clustering, a longitudinal path (gently curved by default, or
+  `pathStyle:'straight'`) plus periodic cross paths, an optional `perimeterPath` loop just inside the boundary,
+  and a boundary rectangle with margin. This resolves the README's old open question: planning is separate from
+  the three.js draw step, the same way Boulders/Surfaces split `planBoulders()`/`planRocks()` from their draw
+  calls.
 - **Paths** (`src/paths.js`, `buildPath`/`buildPaths`): a ribbon mesh along a polyline with a jittered edge and
-  per-vertex shading (gravel or dirt), not a flat-shaded rectangle.
+  per-vertex shading (gravel or dirt), not a flat-shaded rectangle. The polyline itself now varies by layout
+  (curved main path, optional perimeter loop), not just one fixed straight-line topology.
 - **Boundary** (`src/fence.js`, `buildBoundary`): a low iron picket fence (posts, two rails, pickets, spiked
   tops) or a stone wall (irregular jittered top, capstones), around a rectangular boundary, with an optional
-  gate gap.
+  gate gap flanked by decorative entrance pillars (taller iron posts with ball finials, or stone piers with
+  capstones) so the gate reads as a real entrance rather than just a break in the line.
 - **`buildCemetery(plan, opts)`** (`src/build.js`): assembles markers + paths + boundary from a `planCemetery()`
   plan into one `THREE.Group`.
 - **Deterministic seeding** (`src/rng.js`): `seedFromLocation`-style hashing, the same pattern Trees/Surfaces/
@@ -70,10 +75,11 @@ marker style" or "same style, every age band", and try the Tended/modern vs. Old
 
 ### Tests
 
-`npm test` — 26 unit tests (`test/cemeteries.test.mjs`): deterministic seeding, weathering scales with age and
-stays in range, every marker style builds real multi-part geometry with vertex colors (not a 24-vertex box),
-layout has no overlapping plots and stays inside its own boundary, paths/boundary build the expected part counts,
-and an explicit check that an old/overgrown plan's average age is higher than a tended one's.
+`npm test` — 31 unit tests (`test/cemeteries.test.mjs`): deterministic seeding, weathering scales with age and
+stays in range, every marker style (including `crypt`) builds real multi-part geometry with vertex colors (not a
+24-vertex box), layout has no overlapping plots and stays inside its own boundary, curved vs. straight path
+sampling, the perimeter loop path, paths/boundary build the expected part counts, gate pillars appear exactly
+when a gate does, and an explicit check that an old/overgrown plan's average age is higher than a tended one's.
 
 ## Why this repo, and what it supersedes
 

@@ -22,7 +22,7 @@ epitaph legibility — `src/weathering.js`). See the main README's "What's shipp
 | Hearse | Service mechanisms | vision | A vehicle; may belong with AvioWeave Sim's vehicle set rather than being modeled here. |
 | Grave-lowering device | Service mechanisms | vision | The mechanism that lowers a casket into the grave at an interment. |
 | Interment canopy | Service mechanisms | vision | Portable canopy for graveside services in rain/snow. |
-| Crypt | Burial structures | vision | |
+| Crypt | Burial structures | built | `crypt` style in `src/markers.js` — compact single-family stone vault (gabled roof, inset door, name plaque), sized to one plot. Not a walk-in building; a full walk-in mausoleum interior stays a sibling-repo building type. |
 | Mausoleum | Burial structures | external (buildings) | Candidate building type for `avioweave/buildings`' catalog; this repo places instances. |
 | Graves (general) | Grave types & markers | vision | The base plot/grave concept before marker type is chosen. |
 | Markers (general) | Grave types & markers | vision | Umbrella term; see specific marker forms below. |
@@ -48,8 +48,8 @@ epitaph legibility — `src/weathering.js`). See the main README's "What's shipp
 | Family plot curbing | Grave types & markers | vision | Low stone border around a grouped family plot. |
 | Fresh earth mounds | Grave types & markers | vision | Recent graves. |
 | Sunken earth mounds | Grave types & markers | vision | Settled/older graves; contrast case with fresh mounds. |
-| Entrance gates | Perimeter & access | built | A gate-width gap in `buildBoundary`'s south side (`src/fence.js`); a decorative gate structure itself is still vision. |
-| Pillars | Perimeter & access | vision | Gate/entrance pillars. |
+| Entrance gates | Perimeter & access | built | A gate-width gap in `buildBoundary`'s south side (`src/fence.js`), now flanked by decorative entrance pillars (see "Pillars" row) so it reads as a real gate, not just a break in the fence line. |
+| Pillars | Perimeter & access | built | `buildBoundary`'s gate gap (`src/fence.js`, `buildGatePillars`) adds taller iron posts with ball finials (iron boundary) or stone piers with capstones (stone boundary) flanking the gate. |
 | Perimeter stone walls | Perimeter & access | built | `buildBoundary(boundary, {type:'stone'})` in `src/fence.js` — jittered top, capstones, optional gate gap. |
 | Caretaker sheds | Site structures | external (buildings) | `avioweave/buildings` building type; this repo places instances. |
 | Groundskeeper buildings | Site structures | external (buildings) | Same as caretaker sheds; may be the same catalog type. |
@@ -78,10 +78,10 @@ epitaph legibility — `src/weathering.js`). See the main README's "What's shipp
 | Gravel paths | Pathways | built | `buildPath(points, {surface:'gravel'})` in `src/paths.js`. |
 | Dirt paths | Pathways | built | `buildPath(points, {surface:'dirt'})` in `src/paths.js`. |
 | General weathering/aging | Weathering & aging | built | `weatheringState(age, rng)` in `src/weathering.js` drives moss/lichen/mineral-staining/tilt/sink/legibility from one `age` parameter; puddles/mud/plaques specifically still vision. |
-| Winding gravel/stone path network | Pathways | built | `planCemetery()` + `buildPaths()` (`src/layout.js`, `src/paths.js`) — a main path plus periodic cross paths through the grid. |
+| Winding gravel/stone path network | Pathways | built | `planCemetery()` + `buildPaths()` (`src/layout.js`, `src/paths.js`) — a gently curved main path (default; `pathStyle:'straight'` for the old ruler-straight line) plus periodic curved cross paths, and an optional `perimeterPath` loop just inside the boundary for larger layouts. |
 
 **58 distinct line items** from Lewis's list (some collapse into the same real-world mesh category, e.g. "statues"
-and "weathered angels" — noted above rather than silently merged). 11 are built as of v0.1.0 (headstones,
-obelisks, Celtic crosses, ledger slabs, iron fence, perimeter stone walls, an entrance-gate gap, gravel paths,
-dirt paths, the path network, and general weathering/aging); this file is the running status tracker as the
-library grows.
+and "weathered angels" — noted above rather than silently merged). 13 are built as of v0.2.0 (headstones,
+obelisks, Celtic crosses, ledger slabs, crypt, iron fence, perimeter stone walls, entrance-gate gap, entrance
+pillars, gravel paths, dirt paths, the path network, and general weathering/aging); this file is the running
+status tracker as the library grows.
